@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>호기별 공정 스케줄러</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#e9edf1;--surf:#fff;--ink:#1b2631;--mute:#637282;--line:#d3dae1;--acc:#27557f;--acc-ink:#fff;
+--ok:#2c8a5a;--warn:#c98a0c;--late:#c8372a;--done:#27557f;--wait:#9aa7b4;--track:#e3e8ed}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12181e;--surf:#1b242c;--ink:#e6ecf1;--mute:#93a1ae;--line:#2d3944;--acc:#6ea3d4;--acc-ink:#0f1a24;--ok:#4cc085;--warn:#e3a936;--late:#ee6b5d;--done:#6ea3d4;--wait:#5d6b78;--track:#2a3540}}
+:root[data-theme="dark"]{--bg:#12181e;--surf:#1b242c;--ink:#e6ecf1;--mute:#93a1ae;--line:#2d3944;--acc:#6ea3d4;--acc-ink:#0f1a24;--ok:#4cc085;--warn:#e3a936;--late:#ee6b5d;--done:#6ea3d4;--wait:#5d6b78;--track:#2a3540}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{background:var(--surf);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0;font-weight:700}
+nav{display:flex;gap:4px;background:var(--track);padding:4px;border-radius:8px}
+.tab{border:0;background:none;color:var(--mute);font:inherit;font-weight:500;padding:8px 18px;border-radius:6px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--acc);color:var(--acc-ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{padding:20px;max-width:1280px;margin:0 auto}
+section[hidden]{display:none}
+h2{font-size:16px;margin:24px 0 10px}
+.bar-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px}
+.btn{border:1px solid var(--acc);background:var(--acc);color:var(--acc-ink);font:inherit;font-weight:500;padding:8px 16px;border-radius:6px;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border-color:var(--line)}
+.hint{color:var(--mute);font-size:13px;margin:0}
+.alerts{background:var(--surf);border:1px solid var(--line);border-left:5px solid var(--late);border-radius:6px;padding:12px 16px;margin:14px 0}
+.alerts.good{border-left-color:var(--ok)}
+.alerts h3{margin:0 0 6px;font-size:15px}
+.alerts ul{margin:0;padding:0;list-style:none}
+.alerts li{padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+.alerts li:first-child{border-top:0}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;color:#fff;margin-right:6px}
+.chip.late{background:var(--late)}.chip.warn{background:var(--warn)}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:8px;margin:14px 0;padding:14px}
+.ch{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.nm{font:inherit;font-size:18px;font-weight:700;width:130px;border:1px solid transparent;background:none;color:var(--ink);padding:4px 6px;border-radius:4px}
+.nm:hover{border-color:var(--line)}
+.tg{font-size:13px;color:var(--mute)}
+input[type=date],input[type=number]{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 6px;width:100%;color-scheme:light dark}
+.tg input{width:auto}
+.badge{font-size:13px;font-weight:700;padding:3px 12px;border-radius:12px;color:#fff;background:var(--ok)}
+.badge.late{background:var(--late)}.badge.warn{background:var(--warn)}.badge.done{background:var(--done)}
+.del{margin-left:auto;border:1px solid var(--line);background:none;color:var(--mute);font:inherit;font-size:13px;padding:4px 12px;border-radius:6px;cursor:pointer}
+.del.arm{background:var(--late);color:#fff;border-color:var(--late)}
+.scroll{overflow-x:auto}
+.chain,.row{display:grid;grid-template-columns:repeat(8,minmax(120px,1fr));gap:6px;min-width:1000px}
+.sn{font-weight:700;font-size:14px;text-align:center;padding:8px 14px 8px 18px;background:var(--track);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%,12px 50%)}
+.cell{border:1px solid var(--line);border-top:4px solid var(--ok);border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--surf)}
+.cell label{font-size:12px;color:var(--mute);display:block}
+.cell.s-late{border-top-color:var(--late);background:color-mix(in srgb,var(--late) 8%,var(--surf))}
+.cell.s-warn{border-top-color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--surf))}
+.cell.s-done{border-top-color:var(--done)}.cell.s-wait{border-top-color:var(--wait)}
+.bar{height:8px;background:var(--track);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);width:0}
+.s-late .bar i{background:var(--late)}.s-warn .bar i{background:var(--warn)}.s-done .bar i{background:var(--done)}.s-wait .bar i{background:var(--wait)}
+.tag{font-size:12px;font-weight:700}
+.s-late .tag{color:var(--late)}.s-warn .tag{color:var(--warn)}.s-ok .tag{color:var(--ok)}.s-done .tag{color:var(--done)}.s-wait .tag{color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font-size:28px;line-height:1.2}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi.late b{color:var(--late)}.kpi.warn b{color:var(--warn)}.kpi.ok b{color:var(--ok)}
+.mx{display:grid;grid-template-columns:130px 1fr;gap:6px;min-width:1130px;align-items:stretch;margin-bottom:6px}
+.un{font-weight:700;display:flex;flex-direction:column;justify-content:center}
+.un small{font-weight:400;color:var(--mute);font-size:12px}
+.ov{text-align:center;font-size:12px;color:var(--mute);padding:6px 4px}
+.ov b{display:block;font-size:20px;color:var(--ink)}
+.empty{color:var(--mute);padding:30px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<h1>호기별 공정 스케줄러</h1>
+<nav role="tablist"><button class="tab" role="tab" id="t-entry" aria-selected="true">데이터 입력</button><button class="tab" role="tab" id="t-dash" aria-selected="false">전체 대시보드</button></nav>
+</header>
+<main>
+<section id="entry">
+<div class="bar-top"><button class="btn" id="add">+ 호기 추가</button><button class="btn ghost" id="reset">예시 데이터로 되돌리기</button></div>
+<p class="hint">각 단계의 시작일, 종료 예정일, 진행률을 입력하세요. 부품준비 단계는 입고율을 입력합니다. 입력 내용은 이 브라우저에 자동 저장됩니다.</p>
+<div id="al1"></div>
+<div id="cards"></div>
+</section>
+<section id="dash" hidden>
+<div class="kpis" id="kpis"></div>
+<div id="al2"></div>
+<h2>단계별 전체 현황</h2>
+<div class="scroll"><div class="mx"><div></div><div class="row" id="ovr"></div></div></div>
+<h2>호기별 공정 현황</h2>
+<div class="scroll" id="mat"></div>
+</section>
+</main>
+<script>
+var ST=['설계','부품준비','기구','전장','제어','Test','해체','출하'];
+var KEY='eq-scheduler-v1',D=864e5,LEN=[10,12,14,10,8,7,3,2];
+var pad=function(n){return String(n).padStart(2,'0')};
+var ymd=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+var T0=new Date();T0.setHours(0,0,0,0);
+var $=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var td=function(s){return s?Math.round((new Date(s+'T00:00:00')-T0)/D):null};
+var addD=function(n){var d=new Date(T0);d.setDate(d.getDate()+n);return ymd(d)};
+var md=function(s){return s?(+s.slice(5,7))+'/'+(+s.slice(8,10)):'-'};
+var units=[],nid=1;
+
+function mk(name,off,prog,tgt){
+  var c=off;
+  var st=LEN.map(function(l,i){var o={s:addD(c),e:addD(c+l-1),p:prog[i]};c+=l;return o});
+  return{id:nid++,name:name,target:addD(tgt),st:st};
+}
+function sample(){
+  nid=1;
+  units=[mk('1호기',-50,[100,100,100,70,30,0,0,0],20),
+         mk('2호기',-20,[100,60,0,0,0,0,0,0],30),
+         mk('3호기',0,[20,0,0,0,0,0,0,0],70)];
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({units:units,nid:nid}))}catch(e){}}
+function load(){
+  try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.units){units=o.units;nid=o.nid||units.length+1;return}}}catch(e){}
+  sample();
+}
+
+/* 단계 상태 계산 */
+function stat(x){
+  if(x.p>=100)return{k:'done',t:'완료'};
+  var s=td(x.s),e=td(x.e);
+  if(s==null||e==null)return{k:'wait',t:'일정 미입력'};
+  if(s>0)return{k:'wait',t:'예정 ('+md(x.s)+' 시작)'};
+  if(e<0)return{k:'late',t:(-e)+'일 지연',d:-e,exp:100};
+  var exp=Math.min(100,Math.round((0-s+1)/(e-s+1)*100));
+  if(exp-x.p>=20)return{k:'warn',t:'진행 부진',exp:exp};
+  return{k:'ok',t:'정상',exp:exp};
+}
+function shipLate(u){var e=td(u.st[7].e),t=td(u.target);return(e!=null&&t!=null&&e>t)?e-t:0}
+function uStat(u){
+  var ks=u.st.map(function(x){return stat(x).k});
+  if(ks.every(function(k){return k==='done'}))return{k:'done',t:'완료'};
+  if(ks.indexOf('late')>=0||shipLate(u)>0)return{k:'late',t:'지연'};
+  if(ks.indexOf('warn')>=0)return{k:'warn',t:'주의'};
+  return{k:'ok',t:'정상'};
+}
+function avg(u){return Math.round(u.st.reduce(function(a,x){return a+(+x.p||0)},0)/8)}
+
+/* 경고 목록 */
+function alerts(){
+  var out=[];
+  units.forEach(function(u){
+    var first=true;
+    u.st.forEach(function(x,i){
+      var s=stat(x);
+      if(s.k==='late'||s.k==='warn'){
+        var m=s.k==='late'
+          ?'종료 예정일('+md(x.e)+')보다 '+s.d+'일 지연, 현재 '+x.p+'%'
+          :'진행률이 기대치('+s.exp+'%)보다 낮음, 현재 '+x.p+'%';
+        out.push({lv:s.k,u:u.name,st:ST[i],m:m,root:first});first=false;
+      }
+    });
+    var sl=shipLate(u);
+    if(sl>0)out.push({lv:'late',u:u.name,st:'출하',m:'출하 예정일('+md(u.st[7].e)+')이 목표일('+md(u.target)+')보다 '+sl+'일 늦음',root:false});
+  });
+  return out;
+}
+function alertHTML(){
+  var a=alerts();
+  if(!a.length)return'<div class="alerts good"><h3>경고 없음</h3><p class="hint">모든 호기가 일정대로 진행 중입니다.</p></div>';
+  return'<div class="alerts"><h3>일정 경고 '+a.length+'건</h3><ul>'+a.map(function(x){
+    return'<li><span class="chip '+x.lv+'">'+(x.lv==='late'?'지연':'주의')+'</span><b>'+esc(x.u)+'</b> · '+x.st+' 단계: '+x.m+(x.root?' <b>(가장 앞선 문제 단계)</b>':'')+'</li>';
+  }).join('')+'</ul></div>';
+}
+
+/* 입력 화면 */
+function cell(u,x,i){
+  return'<div class="cell" id="m-'+u.id+'-'+i+'">'+
+  '<label>시작<input type="date" data-u="'+u.id+'" data-i="'+i+'" data-k="s" value="'+(x.s||'')+'"></label>'+
+  '<label>종료 예정<input type="date" data-u="'+u.id+'" data-i="'+i+'" data-k="e" value="'+(x.e||'')+'"></label>'+
+  '<label>'+(i===1?'입고율':'진행률')+' %<input type="number" min="0" max="100" data-u="'+u.id+'" data-i="'+i+'" data-k="p" value="'+x.p+'"></label>'+
+  '<div class="bar"><i></i></div><div class="tag"></div></div>';
+}
+function renderEntry(){
+  $('cards').innerHTML=units.map(function(u){
+    return'<article class="card"><div class="ch"><input class="nm" data-u="'+u.id+'" data-k="name" value="'+esc(u.name)+'" aria-label="호기 이름">'+
+    '<label class="tg">출하 목표일 <input type="date" data-u="'+u.id+'" data-k="target" value="'+(u.target||'')+'"></label>'+
+    '<span class="badge" id="b-'+u.id+'"></span><button class="del" data-del="'+u.id+'">삭제</button></div>'+
+    '<div class="scroll"><div class="chain">'+ST.map(function(n,i){return'<div class="sn">'+n+'</div>'}).join('')+'</div>'+
+    '<div class="chain" style="margin-top:6px">'+u.st.map(function(x,i){return cell(u,x,i)}).join('')+'</div></div></article>';
+  }).join('')||'<p class="empty">호기가 없습니다. 위의 “호기 추가” 버튼으로 시작하세요.</p>';
+  live();
+}
+
+/* 값이 바뀔 때마다 상태 표시만 갱신 (입력칸은 그대로 유지) */
+function live(){
+  units.forEach(function(u){
+    var b=$('b-'+u.id);
+    if(b){var s=uStat(u);b.textContent=s.t;b.className='badge '+s.k}
+    u.st.forEach(function(x,i){
+      var c=$('m-'+u.id+'-'+i);if(!c)return;
+      var s=stat(x);
+      c.className='cell s-'+s.k;
+      c.querySelector('.bar i').style.width=Math.max(0,Math.min(100,+x.p||0))+'%';
+      c.querySelector('.tag').textContent=s.t;
+    });
+  });
+  $('al1').innerHTML=alertHTML();
+  renderDash();
+}
+
+/* 대시보드 */
+function renderDash(){
+  var n=units.length,c={late:0,warn:0,ok:0,done:0};
+  units.forEach(function(u){c[uStat(u).k]++});
+  var all=n?Math.round(units.reduce(function(a,u){return a+avg(u)},0)/n):0;
+  $('kpis').innerHTML=
+    '<div class="kpi"><b>'+n+'</b><span>전체 호기</span></div>'+
+    '<div class="kpi ok"><b>'+c.ok+'</b><span>정상</span></div>'+
+    '<div class="kpi warn"><b>'+c.warn+'</b><span>주의</span></div>'+
+    '<div class="kpi late"><b>'+c.late+'</b><span>지연</span></div>'+
+    '<div class="kpi"><b>'+c.done+'</b><span>출하 완료</span></div>'+
+    '<div class="kpi"><b>'+all+'%</b><span>전체 평균 진행률</span></div>';
+  $('al2').innerHTML=alertHTML();
+  $('ovr').innerHTML=ST.map(function(name,i){
+    var sum=0,late=0;
+    units.forEach(function(u){sum+=(+u.st[i].p||0);var k=stat(u.st[i]).k;if(k==='late'||k==='warn')late++});
+    var a=n?Math.round(sum/n):0;
+    return'<div><div class="sn">'+name+'</div><div class="ov"><b>'+a+'%</b>'+(i===1?'평균 입고율':'평균 진행률')+'<br>'+(late?'<span style="color:var(--late);font-weight:700">문제 '+late+'호기</span>':'문제 없음')+'</div></div>';
+  }).join('');
+  $('mat').innerHTML=units.map(function(u){
+    var s=uStat(u),sl=shipLate(u);
+    return'<div class="mx"><div class="un">'+esc(u.name)+'<small>목표 '+md(u.target)+' · '+avg(u)+'%</small><span class="badge '+s.k+'" style="align-self:flex-start;margin-top:4px">'+s.t+(sl?' +'+sl+'일':'')+'</span></div>'+
+    '<div class="row">'+u.st.map(function(x,i){
+      var t=stat(x);
+      return'<div class="cell s-'+t.k+'"><b>'+(+x.p||0)+'%</b><div class="bar"><i style="width:'+Math.max(0,Math.min(100,+x.p||0))+'%"></i></div><div class="tag">'+t.t+'</div><small class="hint">'+md(x.s)+' ~ '+md(x.e)+'</small></div>';
+    }).join('')+'</div></div>';
+  }).join('')||'<p class="empty">입력 화면에서 호기를 추가하세요.</p>';
+}
+
+/* 이벤트 */
+$('entry').addEventListener('input',function(ev){
+  var t=ev.target,u=units.filter(function(x){return x.id==t.dataset.u})[0];
+  if(!u)return;
+  var k=t.dataset.k;
+  if(t.dataset.i!==undefined){
+    var x=u.st[+t.dataset.i];
+    x[k]=k==='p'?Math.max(0,Math.min(100,+t.value||0)):t.value;
+  }else u[k]=t.value;
+  save();live();
+});
+function arm(btn,label,fn){
+  if(btn.dataset.arm){fn();return}
+  var old=btn.textContent;btn.textContent=label;btn.dataset.arm=1;btn.classList.add('arm');
+  setTimeout(function(){btn.textContent=old;delete btn.dataset.arm;btn.classList.remove('arm')},3000);
+}
+$('entry').addEventListener('click',function(ev){
+  var id=ev.target.dataset.del;
+  if(id)arm(ev.target,'정말 삭제?',function(){units=units.filter(function(u){return u.id!=id});save();renderEntry()});
+});
+$('add').onclick=function(){
+  var c=0;
+  units.push({id:nid++,name:(units.length+1)+'호기',target:addD(66),st:LEN.map(function(l){var o={s:addD(c),e:addD(c+l-1),p:0};c+=l;return o})});
+  save();renderEntry();
+  window.scrollTo(0,document.body.scrollHeight);
+};
+$('reset').onclick=function(){var b=$('reset');arm(b,'정말 되돌릴까요?',function(){sample();save();renderEntry();b.textContent='예시 데이터로 되돌리기';delete b.dataset.arm;b.classList.remove('arm')})};
+function show(w){
+  ['entry','dash'].forEach(function(n){$(n).hidden=n!==w;$('t-'+n).setAttribute('aria-selected',n===w)});
+  renderDash();
+}
+$('t-entry').onclick=function(){show('entry')};
+$('t-dash').onclick=function(){show('dash')};
+load();renderEntry();
+</script>
+</body>
+</html>
